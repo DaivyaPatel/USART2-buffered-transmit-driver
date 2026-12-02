@@ -8,6 +8,10 @@ Call `uart_init(regs, pclk1_hz, baud)` at startup with a complete register inter
 
 The function returns `true` for a configured, idle 8N1 transmitter. At 16 MHz and 9600 baud it programs BRR to `0x0683`. An invalid divider returns `false` before any register write.
 
+## Queue bytes for transmission
+
+After initialization, call `uart_write(data, len)` from a single foreground writer. It copies the prefix that fits in the eight-byte queue and returns the accepted count immediately. A full queue returns zero. For example, offering ten bytes to an empty queue accepts eight and leaves two for a later call.
+
 ## Run the native check on Windows
 
 Open PowerShell in the repository root. The verified toolchain is CMake 4.2.3, MinGW-w64 GCC 15.1.0 and GNU Make 4.4.1, with `cmake`, `ctest`, `gcc` and `mingw32-make` on PATH.

@@ -3,6 +3,7 @@
 
 #include "uart_registers.h"
 #include <stdbool.h>
+#include <stddef.h>
 
 /* Initialize the single USART2 transmitter for 8N1 with 16x oversampling.
  * Call at startup with the peripheral clock enabled, USART2 in reset state
@@ -12,5 +13,11 @@
  * Returns false before any register write if the baud divider is invalid.
  */
 bool uart_init(uart_registers_t regs, uint32_t pclk1_hz, uint32_t baud);
+
+/* After successful initialization, call from one foreground writer.
+ * Copy as many leading bytes as fit and return that count without waiting.
+ * Supply len readable bytes; data may be NULL when len is zero.
+ */
+size_t uart_write(const uint8_t *data, size_t len);
 
 #endif

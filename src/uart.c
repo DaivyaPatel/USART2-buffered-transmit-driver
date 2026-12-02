@@ -25,3 +25,27 @@ bool uart_init(uart_registers_t regs, uint32_t pclk1_hz, uint32_t baud)
     regs.write_config(regs.context, UART_CONFIG_CR1, UART_CR1_UE | UART_CR1_TE);
     return true;
 }
+
+size_t uart_write(const uint8_t *data, size_t len)
+{
+    if (len == 0) {
+        return 0;
+    }
+
+    const uart_registers_t *regs = &uart.regs;
+    uart_irq_state_t saved = regs->save_and_mask_irq(regs->context);
+    size_t free_slots = sizeof uart.tx - uart.count;
+    size_t accepted = len < free_slots ? len : free_slots;
+    for (size_t i = 0; i < accepted; ++i) {
+        uart.tx[uart.head] = data[i];
+        uart.head = (uart.head + 1u) % sizeof uart.tx;
+    }
+    if (accepted != 0) {
+        /* Publish the bytes and arm service within the same critical section. */
+        uart.count += (uint8_t)accepted;
+        uint32_t cr1 = regs->read_cr1(regs->context);
+        regs->write_config(regs->context, UART_CONFIG_CR1, cr1 | UART_CR1_TXEIE);
+    }
+    regs->restore_irq(regs->context, saved);
+    return accepted;
+}
