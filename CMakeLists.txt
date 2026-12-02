@@ -45,4 +45,8 @@ if(BUILD_TESTING)
     add_executable(uart_write_test tests/uart_write_test.c tests/usart_model.c)
     target_link_libraries(uart_write_test PRIVATE uart_core)
     add_test(NAME uart_write_prefix COMMAND uart_write_test)
+
+    add_executable(uart_masked_write_test tests/uart_masked_write_test.c tests/usart_model.c)
+    target_link_libraries(uart_masked_write_test PRIVATE uart_core)
+    add_test(NAME uart_masked_write COMMAND uart_masked_write_test)
 endif()

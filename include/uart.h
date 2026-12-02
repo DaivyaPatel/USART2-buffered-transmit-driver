@@ -17,6 +17,8 @@ bool uart_init(uart_registers_t regs, uint32_t pclk1_hz, uint32_t baud);
 /* After successful initialization, call from one foreground writer.
  * Copy as many leading bytes as fit and return that count without waiting.
  * Supply len readable bytes; data may be NULL when len is zero.
+ * On return, the accepted bytes may be overwritten or released. For a
+ * partial write, retain the remaining bytes and retry from data + accepted.
  */
 size_t uart_write(const uint8_t *data, size_t len);
 
