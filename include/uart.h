@@ -22,4 +22,9 @@ bool uart_init(uart_registers_t regs, uint32_t pclk1_hz, uint32_t baud);
  */
 size_t uart_write(const uint8_t *data, size_t len);
 
+/* Call from the USART2 interrupt entry after initialization. Service at most
+ * one queued byte and disable TXEIE as soon as the queue becomes empty.
+ */
+void uart_irq_handler(void);
+
 #endif

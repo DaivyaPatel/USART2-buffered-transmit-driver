@@ -14,6 +14,8 @@ After initialization, call `uart_write(data, len)` from a single foreground writ
 
 The accepted bytes belong to the queue, so you can reuse their source storage as soon as the call returns. If `accepted < len`, retain the suffix and call `uart_write(data + accepted, len - accepted)` when space becomes available. Keep track of the count returned by each retry. A caller that enters with interrupts masked keeps them masked on return.
 
+After initialization, the USART2 interrupt entry should call `uart_irq_handler()`. Each eligible call takes one queued byte and writes it to DR. Loading the last byte disables TXEIE immediately. Use TC to distinguish final frame completion from an empty software queue.
+
 ## Run the native check on Windows
 
 Open PowerShell in the repository root. The verified toolchain is CMake 4.2.3, MinGW-w64 GCC 15.1.0 and GNU Make 4.4.1, with `cmake`, `ctest`, `gcc` and `mingw32-make` on PATH.

@@ -49,3 +49,22 @@ size_t uart_write(const uint8_t *data, size_t len)
     regs->restore_irq(regs->context, saved);
     return accepted;
 }
+
+void uart_irq_handler(void)
+{
+    const uart_registers_t *regs = &uart.regs;
+    uint32_t sr = regs->read_sr(regs->context);
+    uint32_t cr1 = regs->read_cr1(regs->context);
+    if ((sr & UART_SR_TXE) == 0 || (cr1 & UART_CR1_TXEIE) == 0) {
+        return;
+    }
+
+    if (uart.count != 0) {
+        regs->write_dr(regs->context, uart.tx[uart.tail]);
+        uart.tail = (uart.tail + 1u) % sizeof uart.tx;
+        --uart.count;
+    }
+    if (uart.count == 0) {
+        regs->write_config(regs->context, UART_CONFIG_CR1, cr1 & ~UART_CR1_TXEIE);
+    }
+}
