@@ -1,13 +1,16 @@
 cmake_minimum_required(VERSION 3.16)
 project(uart_driver LANGUAGES C)
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED YES)
+set(CMAKE_C_EXTENSIONS NO)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(native_smoke tests/native_smoke.c)
-    set_target_properties(native_smoke PROPERTIES
-        C_STANDARD 11
-        C_STANDARD_REQUIRED YES
-        C_EXTENSIONS NO
-    )
     add_test(NAME build_smoke COMMAND native_smoke)
+
+    add_executable(usart_reset_test tests/usart_reset_test.c tests/usart_model.c)
+    target_include_directories(usart_reset_test PRIVATE include)
+    add_test(NAME usart_reset_config COMMAND usart_reset_test)
 endif()
