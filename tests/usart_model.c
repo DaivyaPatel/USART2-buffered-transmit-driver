@@ -53,3 +53,25 @@ uart_registers_t usart_model_init(usart_model_t *model)
         .write_dr = write_dr
     };
 }
+
+bool usart_model_load_shift_register(usart_model_t *model)
+{
+    if (model->shift_register_busy || (model->sr & UART_SR_TXE) != 0) {
+        return false;
+    }
+    model->shift_register_busy = true;
+    model->sr |= UART_SR_TXE;
+    return true;
+}
+
+bool usart_model_finish_frame(usart_model_t *model)
+{
+    if (!model->shift_register_busy) {
+        return false;
+    }
+    model->shift_register_busy = false;
+    if ((model->sr & UART_SR_TXE) != 0) {
+        model->sr |= UART_SR_TC;
+    }
+    return true;
+}

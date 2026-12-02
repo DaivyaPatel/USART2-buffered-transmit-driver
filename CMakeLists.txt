@@ -17,4 +17,8 @@ if(BUILD_TESTING)
     add_executable(usart_dr_test tests/usart_dr_test.c tests/usart_model.c)
     target_include_directories(usart_dr_test PRIVATE include)
     add_test(NAME usart_dr_write COMMAND usart_dr_test)
+
+    add_executable(usart_frame_test tests/usart_frame_test.c tests/usart_model.c)
+    target_include_directories(usart_frame_test PRIVATE include)
+    add_test(NAME usart_frame_events COMMAND usart_frame_test)
 endif()

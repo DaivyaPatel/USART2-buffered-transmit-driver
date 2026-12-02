@@ -20,11 +20,18 @@ typedef struct {
     uint8_t capture[USART_CAPTURE_CAPACITY];
     size_t capture_count;
     bool sr_read;
+    bool shift_register_busy;
     /* Tests check this after driving the fixture. First error lasts until reset. */
     usart_model_error_t error;
 } usart_model_t;
 
 /* Reset the fixture and bind its register operations. IRQ callbacks are null. */
 uart_registers_t usart_model_init(usart_model_t *model);
+
+/* Each event advances one stage and returns false if it cannot occur.
+ * After a frame finishes, a pending DR byte needs a separate transfer event.
+ */
+bool usart_model_load_shift_register(usart_model_t *model);
+bool usart_model_finish_frame(usart_model_t *model);
 
 #endif

@@ -23,17 +23,18 @@ int main(void)
     }
 
     regs = usart_model_init(&model);
-    /* Supply an empty DR for each isolated write; no simulated time elapses. */
     for (size_t i = 0; i < USART_CAPTURE_CAPACITY; ++i) {
-        model.sr |= UART_SR_TXE;
         regs.write_dr(regs.context, (uint8_t)i);
         if (model.error != USART_MODEL_OK || model.sr != UART_SR_TC) {
             fputs("Without an SR read, a DR write clears TXE and preserves TC.\n", stderr);
             return EXIT_FAILURE;
         }
+        if (!usart_model_load_shift_register(&model) || !usart_model_finish_frame(&model)) {
+            fputs("Each accepted byte must advance through the transmitter.\n", stderr);
+            return EXIT_FAILURE;
+        }
     }
 
-    model.sr |= UART_SR_TXE;
     regs.write_dr(regs.context, 0xFF);
     if (model.error != USART_MODEL_CAPTURE_FULL ||
         model.capture_count != USART_CAPTURE_CAPACITY ||
