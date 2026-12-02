@@ -21,4 +21,8 @@ if(BUILD_TESTING)
     add_executable(usart_frame_test tests/usart_frame_test.c tests/usart_model.c)
     target_include_directories(usart_frame_test PRIVATE include)
     add_test(NAME usart_frame_events COMMAND usart_frame_test)
+
+    add_executable(usart_irq_mask_test tests/usart_irq_mask_test.c tests/usart_model.c)
+    target_include_directories(usart_irq_mask_test PRIVATE include)
+    add_test(NAME usart_irq_mask COMMAND usart_irq_mask_test)
 endif()

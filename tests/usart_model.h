@@ -21,11 +21,12 @@ typedef struct {
     size_t capture_count;
     bool sr_read;
     bool shift_register_busy;
+    bool irq_masked;
     /* Tests check this after driving the fixture. First error lasts until reset. */
     usart_model_error_t error;
 } usart_model_t;
 
-/* Reset the fixture and bind its register operations. IRQ callbacks are null. */
+/* Reset the fixture with interrupts unmasked and bind its operations. */
 uart_registers_t usart_model_init(usart_model_t *model);
 
 /* Each event advances one stage and returns false if it cannot occur.

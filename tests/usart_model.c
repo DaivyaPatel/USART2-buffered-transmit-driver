@@ -42,6 +42,20 @@ static void write_dr(void *context, uint8_t byte)
     model->sr_read = false;
 }
 
+static uart_irq_state_t save_and_mask_irq(void *context)
+{
+    usart_model_t *model = context;
+    uart_irq_state_t saved = model->irq_masked;
+    model->irq_masked = true;
+    return saved;
+}
+
+static void restore_irq(void *context, uart_irq_state_t saved)
+{
+    usart_model_t *model = context;
+    model->irq_masked = saved != 0;
+}
+
 uart_registers_t usart_model_init(usart_model_t *model)
 {
     *model = (usart_model_t){ .sr = UART_SR_TXE | UART_SR_TC };
@@ -50,7 +64,9 @@ uart_registers_t usart_model_init(usart_model_t *model)
         .read_sr = read_sr,
         .read_cr1 = read_cr1,
         .write_config = write_config,
-        .write_dr = write_dr
+        .write_dr = write_dr,
+        .save_and_mask_irq = save_and_mask_irq,
+        .restore_irq = restore_irq
     };
 }
 
