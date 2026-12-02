@@ -25,4 +25,8 @@ if(BUILD_TESTING)
     add_executable(usart_irq_mask_test tests/usart_irq_mask_test.c tests/usart_model.c)
     target_include_directories(usart_irq_mask_test PRIVATE include)
     add_test(NAME usart_irq_mask COMMAND usart_irq_mask_test)
+
+    add_executable(usart_dispatch_test tests/usart_dispatch_test.c tests/usart_model.c)
+    target_include_directories(usart_dispatch_test PRIVATE include)
+    add_test(NAME usart_tx_dispatch COMMAND usart_dispatch_test)
 endif()

@@ -35,4 +35,8 @@ uart_registers_t usart_model_init(usart_model_t *model);
 bool usart_model_load_shift_register(usart_model_t *model);
 bool usart_model_finish_frame(usart_model_t *model);
 
+/* Sample the TX interrupt level once. Return true if handler(context) ran. */
+bool usart_model_dispatch_tx_irq(const usart_model_t *model,
+                                 void (*handler)(void *), void *context);
+
 #endif

@@ -91,3 +91,14 @@ bool usart_model_finish_frame(usart_model_t *model)
     }
     return true;
 }
+
+bool usart_model_dispatch_tx_irq(const usart_model_t *model,
+                                 void (*handler)(void *), void *context)
+{
+    if (model->irq_masked || (model->sr & UART_SR_TXE) == 0 ||
+        (model->config[UART_CONFIG_CR1] & UART_CR1_TXEIE) == 0) {
+        return false;
+    }
+    handler(context);
+    return true;
+}
