@@ -13,4 +13,8 @@ if(BUILD_TESTING)
     add_executable(usart_reset_test tests/usart_reset_test.c tests/usart_model.c)
     target_include_directories(usart_reset_test PRIVATE include)
     add_test(NAME usart_reset_config COMMAND usart_reset_test)
+
+    add_executable(usart_dr_test tests/usart_dr_test.c tests/usart_model.c)
+    target_include_directories(usart_dr_test PRIVATE include)
+    add_test(NAME usart_dr_write COMMAND usart_dr_test)
 endif()

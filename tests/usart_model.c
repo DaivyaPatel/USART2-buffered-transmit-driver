@@ -3,6 +3,7 @@
 static uint32_t read_sr(void *context)
 {
     usart_model_t *model = context;
+    model->sr_read = true;
     return model->sr;
 }
 
@@ -18,6 +19,29 @@ static void write_config(void *context, uart_config_register_t reg, uint32_t val
     model->config[reg] = value;
 }
 
+static void write_dr(void *context, uint8_t byte)
+{
+    usart_model_t *model = context;
+    if (model->error != USART_MODEL_OK) {
+        return;
+    }
+    if ((model->sr & UART_SR_TXE) == 0) {
+        model->error = USART_MODEL_DR_BUSY;
+        return;
+    }
+    if (model->capture_count == USART_CAPTURE_CAPACITY) {
+        model->error = USART_MODEL_CAPTURE_FULL;
+        return;
+    }
+
+    model->capture[model->capture_count++] = byte;
+    model->sr &= ~UART_SR_TXE;
+    if (model->sr_read) {
+        model->sr &= ~UART_SR_TC;
+    }
+    model->sr_read = false;
+}
+
 uart_registers_t usart_model_init(usart_model_t *model)
 {
     *model = (usart_model_t){ .sr = UART_SR_TXE | UART_SR_TC };
@@ -25,6 +49,7 @@ uart_registers_t usart_model_init(usart_model_t *model)
         .context = model,
         .read_sr = read_sr,
         .read_cr1 = read_cr1,
-        .write_config = write_config
+        .write_config = write_config,
+        .write_dr = write_dr
     };
 }
