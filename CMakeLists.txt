@@ -5,6 +5,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED YES)
 set(CMAKE_C_EXTENSIONS NO)
 
+add_library(uart_core STATIC src/uart_baud.c)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(native_smoke tests/native_smoke.c)
@@ -29,4 +31,9 @@ if(BUILD_TESTING)
     add_executable(usart_dispatch_test tests/usart_dispatch_test.c tests/usart_model.c)
     target_include_directories(usart_dispatch_test PRIVATE include)
     add_test(NAME usart_tx_dispatch COMMAND usart_dispatch_test)
+
+    add_executable(uart_baud_test tests/uart_baud_test.c)
+    target_include_directories(uart_baud_test PRIVATE src)
+    target_link_libraries(uart_baud_test PRIVATE uart_core)
+    add_test(NAME uart_baud_divider COMMAND uart_baud_test)
 endif()
