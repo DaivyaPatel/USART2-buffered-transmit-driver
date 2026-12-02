@@ -5,7 +5,8 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED YES)
 set(CMAKE_C_EXTENSIONS NO)
 
-add_library(uart_core STATIC src/uart_baud.c)
+add_library(uart_core STATIC src/uart.c src/uart_baud.c)
+target_include_directories(uart_core PUBLIC include)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -36,4 +37,8 @@ if(BUILD_TESTING)
     target_include_directories(uart_baud_test PRIVATE src)
     target_link_libraries(uart_baud_test PRIVATE uart_core)
     add_test(NAME uart_baud_divider COMMAND uart_baud_test)
+
+    add_executable(uart_init_test tests/uart_init_test.c tests/usart_model.c)
+    target_link_libraries(uart_init_test PRIVATE uart_core)
+    add_test(NAME uart_initialization COMMAND uart_init_test)
 endif()
