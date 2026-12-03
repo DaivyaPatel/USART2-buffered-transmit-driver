@@ -30,12 +30,13 @@ int main(void)
             return EXIT_FAILURE;
         }
         bool armed = (regs.read_cr1(regs.context) & UART_CR1_TXEIE) != 0;
-        if (armed != (i + 1 < length) || (model.sr & UART_SR_TXE) != 0) {
+        bool txe = (model.sr & UART_SR_TXE) != 0;
+        if (armed != (i + 1 < length) || txe) {
             fprintf(stderr, "Unexpected TXE or TXEIE after byte %zu.\n", i + 1);
             return EXIT_FAILURE;
         }
-        printf("IRQ %zu: DR=0x%02X (%c), TXE=0, TXEIE=%d\n",
-               i + 1, (unsigned)model.capture[i], model.capture[i], armed);
+        printf("IRQ %zu: DR=0x%02X (%c), TXE=%d, TXEIE=%d\n",
+               i + 1, (unsigned)model.capture[i], model.capture[i], txe, armed);
 
         if (usart_model_dispatch_tx_irq(&model, service_irq, NULL) ||
             model.capture_count != i + 1) {
