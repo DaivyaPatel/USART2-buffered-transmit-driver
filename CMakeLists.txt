@@ -65,4 +65,8 @@ if(BUILD_TESTING)
     add_executable(uart_wraparound_test tests/uart_wraparound_test.c tests/usart_model.c)
     target_link_libraries(uart_wraparound_test PRIVATE uart_core)
     add_test(NAME uart_wraparound COMMAND uart_wraparound_test)
+
+    add_executable(uart_restart_busy_test tests/uart_restart_busy_test.c tests/usart_model.c)
+    target_link_libraries(uart_restart_busy_test PRIVATE uart_core)
+    add_test(NAME uart_restart_busy COMMAND uart_restart_busy_test)
 endif()
