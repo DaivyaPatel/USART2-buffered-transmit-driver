@@ -53,4 +53,8 @@ if(BUILD_TESTING)
     add_executable(uart_hello_test tests/uart_hello_test.c tests/usart_model.c)
     target_link_libraries(uart_hello_test PRIVATE uart_core)
     add_test(NAME uart_hello COMMAND uart_hello_test)
+
+    add_executable(uart_txe_before_tc_test tests/uart_txe_before_tc_test.c tests/usart_model.c)
+    target_link_libraries(uart_txe_before_tc_test PRIVATE uart_core)
+    add_test(NAME uart_txe_before_tc COMMAND uart_txe_before_tc_test)
 endif()
