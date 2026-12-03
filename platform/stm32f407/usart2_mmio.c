@@ -38,6 +38,20 @@ static void write_dr(void *context, uint8_t byte)
     usart->DR = byte;
 }
 
+static uart_irq_state_t save_and_mask_irq(void *context)
+{
+    (void)context;
+    uart_irq_state_t saved = __get_PRIMASK();
+    __disable_irq();
+    return saved;
+}
+
+static void restore_irq(void *context, uart_irq_state_t saved)
+{
+    (void)context;
+    __set_PRIMASK(saved);
+}
+
 void stm32f407_bind_usart2_mmio(uart_registers_t *regs)
 {
     regs->context = USART2;
@@ -45,4 +59,6 @@ void stm32f407_bind_usart2_mmio(uart_registers_t *regs)
     regs->read_cr1 = read_cr1;
     regs->write_config = write_config;
     regs->write_dr = write_dr;
+    regs->save_and_mask_irq = save_and_mask_irq;
+    regs->restore_irq = restore_irq;
 }

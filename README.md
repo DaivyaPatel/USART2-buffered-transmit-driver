@@ -52,4 +52,8 @@ cmake --build build/stm32f407 --target uart_stm32f407
 llvm-objdump -d build/stm32f407/libuart_stm32f407.a
 ```
 
-In `write_dr`, look for a word store at offset `0x04` from the USART2 base address. The adapter accepts an eight-bit payload and writes through the volatile 32-bit CMSIS field. The compile check covers register definitions, access widths and the shared field masks. Running on a board additionally requires interrupt-mask callbacks, clock and vector setup, and TX pin configuration.
+In `write_dr`, look for a word store at offset `0x04` from the USART2 base address. The adapter accepts an eight-bit payload and writes through the volatile 32-bit CMSIS field. The compile check covers register definitions, access widths and the shared field masks.
+
+Call the target writer from privileged foreground code. In the disassembly, `save_and_mask_irq` reads PRIMASK with `mrs`, then masks interrupts with `cpsid i`. On exit, `restore_irq` writes the saved value back with `msr`. An outer critical section therefore stays masked when an inner write returns. The CMSIS disable and restore intrinsics use compiler memory clobbers to keep queue accesses inside the critical section.
+
+Object inspection verifies instruction selection. Native tests exercise nested masking and dispatch ordering in the host model. Board validation requires clock and vector setup, TX pin configuration and observation of actual interrupt delivery.

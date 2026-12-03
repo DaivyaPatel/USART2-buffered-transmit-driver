@@ -3,9 +3,7 @@
 
 #include "uart_registers.h"
 
-/* Bind only the register operations. Platform startup supplies the two IRQ
- * callbacks before passing this interface to uart_init().
- */
+/* Bind USART2 register access and privileged Cortex-M4 IRQ mask operations. */
 void stm32f407_bind_usart2_mmio(uart_registers_t *regs);
 
 #endif
