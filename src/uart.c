@@ -41,7 +41,10 @@ size_t uart_write(const uint8_t *data, size_t len)
         uart.head = (uart.head + 1u) % sizeof uart.tx;
     }
     if (accepted != 0) {
-        /* Publish the bytes and arm service within the same critical section. */
+        /* If the ISR already drained and disarmed the queue, rearm it here.
+         * The mask keeps the ISR from running between publication and arming.
+         * An already-high TXE can request service as soon as IRQs are unmasked.
+         */
         uart.count += (uint8_t)accepted;
         uint32_t cr1 = regs->read_cr1(regs->context);
         regs->write_config(regs->context, UART_CONFIG_CR1, cr1 | UART_CR1_TXEIE);
@@ -64,6 +67,9 @@ void uart_irq_handler(void)
         uart.tail = (uart.tail + 1u) % sizeof uart.tx;
         --uart.count;
     }
+    /* If the foreground writer queued another byte first, count includes it
+     * and TXEIE stays armed. Foreground code cannot preempt this handler.
+     */
     if (uart.count == 0) {
         regs->write_config(regs->context, UART_CONFIG_CR1, cr1 & ~UART_CR1_TXEIE);
     }
