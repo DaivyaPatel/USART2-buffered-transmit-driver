@@ -8,6 +8,17 @@ set(CMAKE_C_EXTENSIONS NO)
 add_library(uart_core STATIC src/uart.c src/uart_baud.c)
 target_include_directories(uart_core PUBLIC include)
 
+option(UART_BUILD_STM32F407 "Compile the STM32F407 USART2 adapter" OFF)
+if(UART_BUILD_STM32F407)
+    set(CMSIS_CORE_INCLUDE "" CACHE PATH "Directory containing core_cm4.h")
+    set(CMSIS_DEVICE_INCLUDE "" CACHE PATH "Directory containing stm32f407xx.h")
+    add_library(uart_stm32f407 STATIC platform/stm32f407/usart2_mmio.c)
+    target_link_libraries(uart_stm32f407 PUBLIC uart_core)
+    target_compile_definitions(uart_stm32f407 PRIVATE STM32F407xx)
+    target_include_directories(uart_stm32f407 SYSTEM PRIVATE
+        "${CMSIS_CORE_INCLUDE}" "${CMSIS_DEVICE_INCLUDE}")
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(native_smoke tests/native_smoke.c)

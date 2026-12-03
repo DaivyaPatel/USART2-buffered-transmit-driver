@@ -27,3 +27,29 @@ ctest --test-dir build/native --output-on-failure
 ```
 
 The native check runs on the host PC and requires no STM32 board.
+
+## Compile the STM32F407 register adapter
+
+Use a separate build directory with LLVM Clang (verified with 21.1.8), CMake and MinGW Make. The toolchain targets `arm-none-eabi`, Cortex-M4, Thumb and the soft-float ABI. The adapter selects `STM32F407xx` and accesses USART2 through ST's CMSIS device definitions.
+
+Fetch the two header packages once from the repository root in PowerShell:
+
+```powershell
+git clone --depth 1 --branch v2.6.10 https://github.com/STMicroelectronics/cmsis-device-f4.git build/deps/cmsis-device-f4
+git clone --depth 1 --filter=blob:none --sparse --branch 5.9.0 https://github.com/ARM-software/CMSIS_5.git build/deps/CMSIS_5
+git -C build/deps/CMSIS_5 sparse-checkout set CMSIS/Core/Include
+```
+
+Configure and compile both static libraries, then inspect the peripheral accesses:
+
+```powershell
+cmake -S . -B build/stm32f407 -G "MinGW Makefiles" `
+  "-DCMAKE_TOOLCHAIN_FILE=cmake/cortex-m4-clang.cmake" `
+  -DUART_BUILD_STM32F407=ON -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release `
+  -DCMSIS_CORE_INCLUDE=build/deps/CMSIS_5/CMSIS/Core/Include `
+  -DCMSIS_DEVICE_INCLUDE=build/deps/cmsis-device-f4/Include
+cmake --build build/stm32f407 --target uart_stm32f407
+llvm-objdump -d build/stm32f407/libuart_stm32f407.a
+```
+
+In `write_dr`, look for a word store at offset `0x04` from the USART2 base address. The adapter accepts an eight-bit payload and writes through the volatile 32-bit CMSIS field. The compile check covers register definitions, access widths and the shared field masks. Running on a board additionally requires interrupt-mask callbacks, clock and vector setup, and TX pin configuration.

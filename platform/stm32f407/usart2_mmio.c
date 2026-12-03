@@ -1,0 +1,48 @@
+#include "usart2_mmio.h"
+#include "stm32f4xx.h"
+
+_Static_assert(UART_SR_TC == USART_SR_TC, "TC mask mismatch");
+_Static_assert(UART_SR_TXE == USART_SR_TXE, "TXE mask mismatch");
+_Static_assert(UART_CR1_TE == USART_CR1_TE, "TE mask mismatch");
+_Static_assert(UART_CR1_TCIE == USART_CR1_TCIE, "TCIE mask mismatch");
+_Static_assert(UART_CR1_TXEIE == USART_CR1_TXEIE, "TXEIE mask mismatch");
+_Static_assert(UART_CR1_UE == USART_CR1_UE, "UE mask mismatch");
+
+static uint32_t read_sr(void *context)
+{
+    USART_TypeDef *usart = context;
+    return usart->SR;
+}
+
+static uint32_t read_cr1(void *context)
+{
+    USART_TypeDef *usart = context;
+    return usart->CR1;
+}
+
+static void write_config(void *context, uart_config_register_t reg, uint32_t value)
+{
+    USART_TypeDef *usart = context;
+    switch (reg) {
+    case UART_CONFIG_BRR: usart->BRR = value; break;
+    case UART_CONFIG_CR1: usart->CR1 = value; break;
+    case UART_CONFIG_CR2: usart->CR2 = value; break;
+    case UART_CONFIG_CR3: usart->CR3 = value; break;
+    case UART_CONFIG_COUNT: break;
+    }
+}
+
+static void write_dr(void *context, uint8_t byte)
+{
+    USART_TypeDef *usart = context;
+    usart->DR = byte;
+}
+
+void stm32f407_bind_usart2_mmio(uart_registers_t *regs)
+{
+    regs->context = USART2;
+    regs->read_sr = read_sr;
+    regs->read_cr1 = read_cr1;
+    regs->write_config = write_config;
+    regs->write_dr = write_dr;
+}
