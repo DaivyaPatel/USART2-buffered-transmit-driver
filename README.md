@@ -18,6 +18,34 @@ The accepted bytes belong to the queue, so you can reuse their source storage as
 
 Each eligible call to `uart_irq_handler()` takes one queued byte and writes it to DR. Loading the last byte disables TXEIE immediately. Use TC to distinguish final frame completion from an empty software queue.
 
+## Follow the first byte of `HELLO`
+
+Run this startup example with PCLK1 configured to 16 MHz and held at that frequency. The return value reports whether the driver accepted all five bytes into the queue.
+
+```c
+#include "uart.h"
+#include "usart2_mmio.h"
+
+bool start_hello(void)
+{
+    const uint8_t message[] = "HELLO";
+    const size_t length = sizeof message - 1;
+
+    if (!stm32f407_usart2_init(16000000u, 9600u)) {
+        return false;
+    }
+    return uart_write(message, length) == length;
+}
+```
+
+1. **Clock gate.** The adapter sets `RCC_APB1ENR.USART2EN` and reads back `RCC_APB1ENR` before accessing USART2.
+2. **Frame and baud.** The core writes `USART_CR2 = 0` for one stop bit and `USART_CR3 = 0` with hardware flow control and DMA disabled. It writes `USART_BRR = 0x0683` by rounding `16000000 / 9600` to 1667 at 16× oversampling. It then writes `USART_CR1 = 0x2008`, setting `UE` and `TE` for 8-bit transmit without parity. `TXEIE` and `TCIE` are clear. The adapter then enables `USART2_IRQn` in the NVIC.
+3. **Enqueue and arm.** `uart_write()` saves and masks `PRIMASK`, copies five bytes into the empty queue, and sets `USART_CR1.TXEIE` before restoring `PRIMASK`. With `USART_SR.TXE` already high, the interrupt can run as soon as interrupts are unmasked.
+4. **First interrupt.** `USART2_IRQHandler()` calls `uart_irq_handler()`, which reads `USART_SR` and then `USART_CR1`. With `TXE=1` and `TXEIE=1`, it writes `0x48` (`H`) to `USART_DR`. The `SR` read followed by the `DR` write clears `TC`. Four bytes remain queued, so `TXEIE` stays set.
+5. **Next byte and completion.** A `DR` write clears `TXE`, and hardware sets it again as soon as the byte moves into the shifter. On an idle transmitter this can happen immediately. The next interrupt can load `0x45` (`E`) while `H` is still shifting and `TC=0`. Loading `O` empties the queue and clears `TXEIE`. `TC` rises after the last stop bit once the data register is empty.
+
+The native `uart_initialization` test checks the register values and write order. `uart_hello` captures `48 45 4C 4C 4F` in `DR` write order and checks when `TXEIE` clears. The model holds `TXE` low until the test advances the shifter. `uart_txe_before_tc` exercises a second write with `TXE=1` and `TC=0`. The model dispatches the common handler through a test callback. Verify actual NVIC delivery and frame timing on the board.
+
 ## Run the native check on Windows
 
 Open PowerShell in the repository root. The verified toolchain is CMake 4.2.3, MinGW-w64 GCC 15.1.0 and GNU Make 4.4.1, with `cmake`, `ctest`, `gcc` and `mingw32-make` on PATH.
