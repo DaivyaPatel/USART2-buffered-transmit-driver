@@ -15,6 +15,7 @@ if(UART_BUILD_STM32F407)
     add_library(uart_stm32f407 STATIC platform/stm32f407/usart2_mmio.c)
     target_link_libraries(uart_stm32f407 PUBLIC uart_core)
     target_compile_definitions(uart_stm32f407 PRIVATE STM32F407xx)
+    target_include_directories(uart_stm32f407 PUBLIC platform/stm32f407)
     target_include_directories(uart_stm32f407 SYSTEM PRIVATE
         "${CMSIS_CORE_INCLUDE}" "${CMSIS_DEVICE_INCLUDE}")
 endif()

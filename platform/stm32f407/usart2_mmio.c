@@ -1,5 +1,6 @@
 #include "usart2_mmio.h"
 #include "stm32f4xx.h"
+#include "uart.h"
 
 _Static_assert(UART_SR_TC == USART_SR_TC, "TC mask mismatch");
 _Static_assert(UART_SR_TXE == USART_SR_TXE, "TXE mask mismatch");
@@ -61,4 +62,25 @@ void stm32f407_bind_usart2_mmio(uart_registers_t *regs)
     regs->write_dr = write_dr;
     regs->save_and_mask_irq = save_and_mask_irq;
     regs->restore_irq = restore_irq;
+}
+
+bool stm32f407_usart2_init(uint32_t pclk1_hz, uint32_t baud)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_USART2EN;
+    /* Read back the clock enable before accessing USART2 registers. */
+    (void)RCC->APB1ENR;
+
+    uart_registers_t regs;
+    stm32f407_bind_usart2_mmio(&regs);
+    if (!uart_init(regs, pclk1_hz, baud)) {
+        return false;
+    }
+
+    NVIC_EnableIRQ(USART2_IRQn);
+    return true;
+}
+
+void USART2_IRQHandler(void)
+{
+    uart_irq_handler();
 }
