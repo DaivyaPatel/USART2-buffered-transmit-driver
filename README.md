@@ -100,6 +100,13 @@ llvm-nm --defined-only build/stm32f407/libuart_stm32f407.a
 
 In `write_dr`, look for a word store at offset `0x04` from the USART2 base address. The adapter accepts an eight-bit payload and writes through the volatile 32-bit CMSIS field. The compile check covers register definitions, access widths and the shared field masks.
 
+If LLVM's `ld.lld` is available, link both archives directly to check for unresolved driver symbols. This creates an ELF for inspection. A runnable firmware image also needs a reset entry, vector table, and memory layout.
+
+```powershell
+ld.lld --entry=stm32f407_usart2_init -o build/stm32f407/uart-link-check.elf `
+  build/stm32f407/libuart_stm32f407.a build/stm32f407/libuart_core.a
+```
+
 Call the target writer from privileged foreground code. In the disassembly, `save_and_mask_irq` reads PRIMASK with `mrs`, then masks interrupts with `cpsid i`. On exit, `restore_irq` writes the saved value back with `msr`. An outer critical section therefore stays masked when an inner write returns. The CMSIS disable and restore intrinsics use compiler memory clobbers to keep queue accesses inside the critical section.
 
 ## What the checks establish

@@ -16,12 +16,17 @@ int main(void)
         {15999999, 1000000, 0},      /* Below 16x before rounding. */
         {31499, 1000, 0x001F},
         {31500, 1000, 0x0020},       /* Half step carries into mantissa. */
+        {1666, 101, 0x0010},        /* Odd baud has no exact half step. */
+        {1667, 101, 0x0011},
         {65535, 1, 0xFFFF},
         {65535499, 1000, 0xFFFF},
         {65535500, 1000, 0},         /* Rounds beyond the register width. */
         {0, 9600, 0},
         {16000000, 0, 0},
-        {UINT32_MAX, 100000, 42950}, /* Rounded numerator exceeds 32 bits. */
+        {UINT32_MAX, 100000, 42950}, /* Adding half the baud would overflow. */
+        {UINT32_MAX, UINT32_MAX / 16u, 0x0010},
+        {UINT32_MAX, UINT32_MAX / 16u + 1u, 0},
+        {UINT32_MAX, 1, 0},
         {UINT32_MAX, UINT32_MAX, 0}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
