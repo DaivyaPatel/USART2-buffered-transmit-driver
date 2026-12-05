@@ -4,9 +4,11 @@ This project explores how an interrupt handler moves bytes from a transmit queue
 
 ## Initialize the transmitter
 
-Call `uart_init(regs, pclk1_hz, baud)` at startup with a complete register interface and its context kept alive. Supply the actual USART2 peripheral clock frequency in hertz and keep it fixed during use. On the target, enable the USART2 clock and start from the peripheral reset state with the USART2 interrupt disabled in the NVIC.
+On the STM32F407, link `uart_stm32f407` and call `stm32f407_usart2_init(pclk1_hz, baud)` from `usart2_mmio.h` at startup. Start with exclusive ownership of a reset USART2 and its interrupt disabled in the NVIC. The wrapper sets `RCC_APB1ENR.USART2EN`, reads the register back before USART2 access, and enables `USART2_IRQn` only after the core initializes successfully. The firmware startup vector must resolve to the adapter's `USART2_IRQHandler`, which calls the common handler.
 
-The function returns `true` for a configured, idle 8N1 transmitter. At 16 MHz and 9600 baud it programs BRR to `0x0683`. An invalid divider returns `false` before any register write.
+Supply the actual USART2 peripheral clock frequency in hertz and keep it fixed during use. A successful call returns `true` for a configured, idle 8N1 transmitter. At 16 MHz and 9600 baud it programs BRR to `0x0683`. An invalid divider returns `false` before any USART register write. The APB1 clock stays enabled and the NVIC interrupt stays disabled, so startup code can retry with valid settings.
+
+For the host model or another register backend, call `uart_init(regs, pclk1_hz, baud)` directly with a complete register interface and keep its context alive throughout driver use.
 
 ## Queue bytes for transmission
 
@@ -14,7 +16,7 @@ After initialization, call `uart_write(data, len)` from a single foreground writ
 
 The accepted bytes belong to the queue, so you can reuse their source storage as soon as the call returns. If `accepted < len`, retain the suffix and call `uart_write(data + accepted, len - accepted)` when space becomes available. Keep track of the count returned by each retry. A caller that enters with interrupts masked keeps them masked on return.
 
-After initialization, the USART2 interrupt entry should call `uart_irq_handler()`. Each eligible call takes one queued byte and writes it to DR. Loading the last byte disables TXEIE immediately. Use TC to distinguish final frame completion from an empty software queue.
+Each eligible call to `uart_irq_handler()` takes one queued byte and writes it to DR. Loading the last byte disables TXEIE immediately. Use TC to distinguish final frame completion from an empty software queue.
 
 ## Run the native check on Windows
 
@@ -50,10 +52,11 @@ cmake -S . -B build/stm32f407 -G "MinGW Makefiles" `
   -DCMSIS_DEVICE_INCLUDE=build/deps/cmsis-device-f4/Include
 cmake --build build/stm32f407 --target uart_stm32f407
 llvm-objdump -d build/stm32f407/libuart_stm32f407.a
+llvm-nm --defined-only build/stm32f407/libuart_stm32f407.a
 ```
 
 In `write_dr`, look for a word store at offset `0x04` from the USART2 base address. The adapter accepts an eight-bit payload and writes through the volatile 32-bit CMSIS field. The compile check covers register definitions, access widths and the shared field masks.
 
 Call the target writer from privileged foreground code. In the disassembly, `save_and_mask_irq` reads PRIMASK with `mrs`, then masks interrupts with `cpsid i`. On exit, `restore_irq` writes the saved value back with `msr`. An outer critical section therefore stays masked when an inner write returns. The CMSIS disable and restore intrinsics use compiler memory clobbers to keep queue accesses inside the critical section.
 
-Object inspection verifies instruction selection. Native tests exercise nested masking and dispatch ordering in the host model. Board validation requires clock and vector setup, TX pin configuration and observation of actual interrupt delivery.
+Object inspection verifies instruction selection and shows `USART2_IRQHandler` as a global text symbol. Native tests exercise nested masking and dispatch ordering in the host model. Verify final vector linkage in the firmware image. On the board, verify the actual clock, TX pin routing, interrupt delivery and wire timing.
