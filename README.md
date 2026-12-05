@@ -42,9 +42,9 @@ bool start_hello(void)
 2. **Frame and baud.** The core writes `USART_CR2 = 0` for one stop bit and `USART_CR3 = 0` with hardware flow control and DMA disabled. It writes `USART_BRR = 0x0683` by rounding `16000000 / 9600` to 1667 at 16× oversampling. It then writes `USART_CR1 = 0x2008`, setting `UE` and `TE` for 8-bit transmit without parity. `TXEIE` and `TCIE` are clear. The adapter then enables `USART2_IRQn` in the NVIC.
 3. **Enqueue and arm.** `uart_write()` saves and masks `PRIMASK`, copies five bytes into the empty queue, and sets `USART_CR1.TXEIE` before restoring `PRIMASK`. With `USART_SR.TXE` already high, the interrupt can run as soon as interrupts are unmasked.
 4. **First interrupt.** `USART2_IRQHandler()` calls `uart_irq_handler()`, which reads `USART_SR` and then `USART_CR1`. With `TXE=1` and `TXEIE=1`, it writes `0x48` (`H`) to `USART_DR`. The `SR` read followed by the `DR` write clears `TC`. Four bytes remain queued, so `TXEIE` stays set.
-5. **Next byte and completion.** A `DR` write clears `TXE`, and hardware sets it again as soon as the byte moves into the shifter. On an idle transmitter this can happen immediately. The next interrupt can load `0x45` (`E`) while `H` is still shifting and `TC=0`. Loading `O` empties the queue and clears `TXEIE`. `TC` rises after the last stop bit once the data register is empty.
+5. **Next byte and completion.** A `DR` write clears `TXE`, and hardware sets it again as soon as the byte moves into the shifter. On an idle transmitter this can happen immediately. Enabling `TE` sends an idle frame before the first data frame, so the first `DR` write and the first data start bit can occur at different times. The next interrupt can load `0x45` (`E`) while `H` is still shifting and `TC=0`. Loading `O` empties the queue and clears `TXEIE`. `TC` rises after the last stop bit once the data register is empty. [RM0090 USART transmitter](https://www.st.com/resource/en/reference_manual/dm00031020-stm32f405-415-stm32f407-417-stm32f427-437-and-stm32f429-439-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=973)
 
-The native `uart_initialization` test checks the register values and write order. `uart_hello` captures `48 45 4C 4C 4F` in `DR` write order and checks when `TXEIE` clears. The model holds `TXE` low until the test advances the shifter. `uart_txe_before_tc` exercises a second write with `TXE=1` and `TC=0`. The model dispatches the common handler through a test callback. Verify actual NVIC delivery and frame timing on the board.
+The native `uart_initialization` test checks the register values and write order. `uart_hello` captures `48 45 4C 4C 4F` in `DR` write order and checks when `TXEIE` clears. The host model starts with the shifter idle and holds `TXE` low after each write until the test loads the shifter. From `E` onward, the test fills `DR` before completing the preceding frame. The separate `uart_txe_before_tc` test also checks that a late handler entry after disarm leaves the capture intact. Verify actual NVIC delivery and frame timing on the board.
 
 ## Run the native tests on Windows
 
@@ -57,7 +57,7 @@ ctest --test-dir build/native-release --output-on-failure
 ctest --test-dir build/native-release -R '^uart_hello$' -V
 ```
 
-Use an unused build directory for the first clean build. On subsequent runs `--fresh` resets CMake's cached configuration. The full suite should report 16 passing tests. The verbose `uart_hello` run shows five model interrupts with `DR` values `48 45 4C 4C 4F` in hex. `TXEIE` is 1 on the first four lines and 0 on the fifth.
+Use an unused build directory for a clean build. On subsequent runs `--fresh` resets CMake's cached configuration. The full suite should report 16 passing tests. The verbose `uart_hello` run shows five model interrupts with `DR` values `48 45 4C 4C 4F` in hex. `TXEIE` is 1 on the first four IRQ lines and 0 on the fifth. The final line reports `TC=1` after `O` completes.
 
 ### Step through the model in VS Code
 
@@ -71,7 +71,7 @@ cmake --build build/native-debug --target uart_hello_test
 Use the VS Code C/C++ extension with MinGW-w64 GDB. In a **C++ (GDB/LLDB)** launch configuration, set `program` to `${workspaceFolder}/build/native-debug/uart_hello_test.exe`, `cwd` to `${workspaceFolder}`, and `MIMode` to `gdb`. If GDB is outside PATH, set `miDebuggerPath` to its full `gdb.exe` path. [VS Code debugger configuration](https://code.visualstudio.com/docs/cpp/launch-json-reference)
 
 - In `src/uart.c`, break on `regs->write_dr(...)` in `uart_irq_handler()`. Inspect `sr`, `cr1`, `uart.tx[uart.tail]`, and `uart.count`. The first handler sees `TXE` and `TXEIE` set and has five bytes queued, starting at `0x48`.
-- In `tests/uart_hello_test.c`, break on `bool armed = ...` just after dispatch. Inspect `model.capture[0]`, `model.capture_count`, `model.sr`, and `model.config[UART_CONFIG_CR1]`. After `H`, the capture count is one, `TXE` and `TC` are clear, and `TXEIE` is still set. Step into `usart_model_load_shift_register()` to see `TXE` rise, then into `usart_model_finish_frame()` to see `TC` rise. The HELLO test advances both events between bytes. The separate `uart_txe_before_tc` test dispatches between those events.
+- In `tests/uart_hello_test.c`, break on `bool armed = ...` just after dispatch. Inspect `model.capture[0]`, `model.capture_count`, `model.sr`, and `model.config[UART_CONFIG_CR1]`. After `H`, the capture count is one, `TXE` and `TC` are clear, and `TXEIE` is still set. Step into `usart_model_load_shift_register()` to see `TXE` rise. On the next iteration, the handler stages `E` before `usart_model_finish_frame()` completes `H`. `TC` stays clear until the final call that completes `O`.
 
 ## Compile the STM32F407 register adapter
 

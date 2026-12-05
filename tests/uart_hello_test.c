@@ -43,11 +43,26 @@ int main(void)
             fputs("Busy DR must suppress a second dispatch.\n", stderr);
             return EXIT_FAILURE;
         }
-        if (!usart_model_load_shift_register(&model) || !usart_model_finish_frame(&model)) {
-            fputs("Could not advance the captured byte through the transmitter.\n", stderr);
+        /* After H, each IRQ fills DR while the previous byte is still shifting. */
+        if (i != 0 && (!usart_model_finish_frame(&model) ||
+                       (model.sr & (UART_SR_TXE | UART_SR_TC)) != 0)) {
+            fputs("Completing the preceding frame with DR full must leave TXE and TC clear.\n",
+                  stderr);
+            return EXIT_FAILURE;
+        }
+        if (!usart_model_load_shift_register(&model) ||
+            (model.sr & (UART_SR_TXE | UART_SR_TC)) != UART_SR_TXE) {
+            fputs("Moving the queued byte into the shifter must raise only TXE.\n", stderr);
             return EXIT_FAILURE;
         }
     }
+    if (!usart_model_finish_frame(&model) ||
+        (model.sr & (UART_SR_TXE | UART_SR_TC)) != (UART_SR_TXE | UART_SR_TC)) {
+        fputs("Completing the final frame with DR empty must raise TC.\n", stderr);
+        return EXIT_FAILURE;
+    }
+    printf("After final frame: TXE=%d, TC=%d\n",
+           (model.sr & UART_SR_TXE) != 0, (model.sr & UART_SR_TC) != 0);
     if (model.error != USART_MODEL_OK || model.capture_count != length ||
         memcmp(model.capture, message, length) != 0) {
         fputs("Expected exactly HELLO in DR write order.\n", stderr);
