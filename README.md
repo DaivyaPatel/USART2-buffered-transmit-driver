@@ -46,17 +46,32 @@ bool start_hello(void)
 
 The native `uart_initialization` test checks the register values and write order. `uart_hello` captures `48 45 4C 4C 4F` in `DR` write order and checks when `TXEIE` clears. The model holds `TXE` low until the test advances the shifter. `uart_txe_before_tc` exercises a second write with `TXE=1` and `TC=0`. The model dispatches the common handler through a test callback. Verify actual NVIC delivery and frame timing on the board.
 
-## Run the native check on Windows
+## Run the native tests on Windows
 
 Open PowerShell in the repository root. The verified toolchain is CMake 4.2.3, MinGW-w64 GCC 15.1.0 and GNU Make 4.4.1, with `cmake`, `ctest`, `gcc` and `mingw32-make` on PATH.
 
 ```powershell
-cmake -S . -B build/native -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build build/native
-ctest --test-dir build/native --output-on-failure
+cmake --fresh -S . -B build/native-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
+cmake --build build/native-release
+ctest --test-dir build/native-release --output-on-failure
+ctest --test-dir build/native-release -R '^uart_hello$' -V
 ```
 
-The native check runs on the host PC and requires no STM32 board.
+Use an unused build directory for the first clean build. On subsequent runs `--fresh` resets CMake's cached configuration. The full suite should report 16 passing tests. The verbose `uart_hello` run shows five model interrupts with `DR` values `48 45 4C 4C 4F` in hex. `TXEIE` is 1 on the first four lines and 0 on the fifth.
+
+### Step through the model in VS Code
+
+Build the HELLO executable with debug symbols from the VS Code PowerShell terminal.
+
+```powershell
+cmake -S . -B build/native-debug -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc
+cmake --build build/native-debug --target uart_hello_test
+```
+
+Use the VS Code C/C++ extension with MinGW-w64 GDB. In a **C++ (GDB/LLDB)** launch configuration, set `program` to `${workspaceFolder}/build/native-debug/uart_hello_test.exe`, `cwd` to `${workspaceFolder}`, and `MIMode` to `gdb`. If GDB is outside PATH, set `miDebuggerPath` to its full `gdb.exe` path. [VS Code debugger configuration](https://code.visualstudio.com/docs/cpp/launch-json-reference)
+
+- In `src/uart.c`, break on `regs->write_dr(...)` in `uart_irq_handler()`. Inspect `sr`, `cr1`, `uart.tx[uart.tail]`, and `uart.count`. The first handler sees `TXE` and `TXEIE` set and has five bytes queued, starting at `0x48`.
+- In `tests/uart_hello_test.c`, break on `bool armed = ...` just after dispatch. Inspect `model.capture[0]`, `model.capture_count`, `model.sr`, and `model.config[UART_CONFIG_CR1]`. After `H`, the capture count is one, `TXE` and `TC` are clear, and `TXEIE` is still set. Step into `usart_model_load_shift_register()` to see `TXE` rise, then into `usart_model_finish_frame()` to see `TC` rise. The HELLO test advances both events between bytes. The separate `uart_txe_before_tc` test dispatches between those events.
 
 ## Compile the STM32F407 register adapter
 
@@ -87,4 +102,8 @@ In `write_dr`, look for a word store at offset `0x04` from the USART2 base addre
 
 Call the target writer from privileged foreground code. In the disassembly, `save_and_mask_irq` reads PRIMASK with `mrs`, then masks interrupts with `cpsid i`. On exit, `restore_irq` writes the saved value back with `msr`. An outer critical section therefore stays masked when an inner write returns. The CMSIS disable and restore intrinsics use compiler memory clobbers to keep queue accesses inside the critical section.
 
-Object inspection verifies instruction selection and shows `USART2_IRQHandler` as a global text symbol. Native tests exercise nested masking and dispatch ordering in the host model. Verify final vector linkage in the firmware image. On the board, verify the actual clock, TX pin routing, interrupt delivery and wire timing.
+## What the checks establish
+
+The host model verifies the `DR` write sequence, queue behavior, and interrupt eligibility under scheduled `TXE`, `TC`, and mask changes. The Cortex-M4 archive verifies the CMSIS register accesses and shows `USART2_IRQHandler` as a global text symbol. Inspect the final firmware vector table to confirm it resolves to this handler.
+
+On the board, confirm the actual PCLK1 and TX pin alternate function and observe interrupt delivery in the debugger. Use a logic analyzer on TX to measure the baud rate and verify 8N1 framing and the final stop bit.
