@@ -107,6 +107,16 @@ ld.lld --entry=stm32f407_usart2_init -o build/stm32f407/uart-link-check.elf `
   build/stm32f407/libuart_stm32f407.a build/stm32f407/libuart_core.a
 ```
 
+The firmware image also needs a reset entry, vector table, and memory layout. `platform/stm32f407/startup.S` provides the vector table with the USART2 interrupt handler at its IRQ slot, `platform/stm32f407/firmware_main.c` provides the reset path and a minimal main, and `platform/stm32f407/stm32f407.ld` defines the STM32F407 memory map. With `ld.lld` available, assemble and link the image:
+
+```powershell
+clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -c -o build/stm32f407/startup.o platform/stm32f407/startup.S
+clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -ffreestanding -c -I platform/stm32f407 -I include -o build/stm32f407/firmware_main.o platform/stm32f407/firmware_main.c
+ld.lld -T platform/stm32f407/stm32f407.ld build/stm32f407/startup.o build/stm32f407/firmware_main.o build/stm32f407/libuart_stm32f407.a build/stm32f407/libuart_core.a -o build/stm32f407/uart_firmware.elf
+```
+
+The vector table starts at `0x08000000`, and the USART2 handler entry sits at offset `0xD8`.
+
 Call the target writer from privileged foreground code. In the disassembly, `save_and_mask_irq` reads PRIMASK with `mrs`, then masks interrupts with `cpsid i`. On exit, `restore_irq` writes the saved value back with `msr`. An outer critical section therefore stays masked when an inner write returns. The CMSIS disable and restore intrinsics use compiler memory clobbers to keep queue accesses inside the critical section.
 
 ## What the checks establish
