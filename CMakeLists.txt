@@ -54,6 +54,10 @@ if(BUILD_TESTING)
     target_link_libraries(uart_init_test PRIVATE uart_core)
     add_test(NAME uart_initialization COMMAND uart_init_test)
 
+    add_executable(uart_backend_validation tests/uart_backend_validation.c tests/usart_model.c)
+    target_link_libraries(uart_backend_validation PRIVATE uart_core)
+    add_test(NAME uart_backend_validation COMMAND uart_backend_validation)
+
     add_executable(uart_write_test tests/uart_write_test.c tests/usart_model.c)
     target_link_libraries(uart_write_test PRIVATE uart_core)
     add_test(NAME uart_write_prefix COMMAND uart_write_test)
